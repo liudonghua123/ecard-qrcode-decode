@@ -1,0 +1,28 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: qrcode-decoder
+  thymeleaf:
+    cache: false
+    mode: HTML
+    encoding: UTF-8
+
+# 一卡通API配置
+unicore:
+  # API网关地址
+  gateway-base-url: ${GATEWAY_BASE_URL:PROVIDE_GATEWAY_BASE_URL}
+  # OAuth2客户端ID
+  client-id: ${CLIENT_ID:}
+  # OAuth2客户端密钥
+  client-secret: ${CLIENT_SECRET:}
+  # Scope配置
+  scope: ${SCOPE:door:v1:scan}
+  # 客户端应用ID（白名单模式）
+  app-id: ${APP_ID:}
+
+# 二维码解码配置
+qrcode:
+  # 时间偏移量（秒），与一卡通平台的时差
+  time-offset: ${TIME_OFFSET:0}

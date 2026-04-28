@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一卡通二维码解码工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .content { padding: 30px; }
+        .section { margin-bottom: 30px; }
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e1e1;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4); }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-secondary:hover { background: #5a6268; }
+        .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+        .result-box { background: #f8f9fa; border-radius: 8px; padding: 20px; margin-top: 15px; display: none; }
+        .result-box.show { display: block; }
+        .error { color: #dc3545; background: #fff5f5; border: 1px solid #dc3545; padding: 15px; border-radius: 8px; margin-top: 10px; }
+        .success { color: #28a745; background: #f0fff4; border: 1px solid #28a745; padding: 15px; border-radius: 8px; margin-top: 10px; }
+        .result-item { display: flex; padding: 10px 0; border-bottom: 1px solid #e1e1e1; }
+        .result-item:last-child { border-bottom: none; }
+        .result-label { font-weight: 600; color: #667eea; min-width: 120px; }
+        .result-value { color: #333; word-break: break-all; }
+        .loading { display: none; text-align: center; padding: 20px; }
+        .loading.show { display: block; }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        textarea { resize: vertical; min-height: 80px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>一卡通二维码解码工具</h1>
+            <p>基于 Spring Boot + JNA 的跨平台解码服务</p>
+        </div>
+        <div class="content">
+            <div class="section">
+                <h2 class="section-title">API 配置</h2>
+                <div class="form-group">
+                    <label>网关地址 (Gateway Base URL)</label>
+                    <input type="text" id="gatewayBaseUrl" th:value="${gatewayBaseUrl}" placeholder="PROVIDE_GATEWAY_BASE_URL">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Client ID</label>
+                        <input type="text" id="clientId" th:value="${clientId}" placeholder="请输入 Client ID">
+                    </div>
+                    <div class="form-group">
+                        <label>Client Secret</label>
+                        <input type="password" id="clientSecret" th:value="${clientSecret}" placeholder="请输入 Client Secret">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Scope</label>
+                        <input type="text" id="scope" th:value="${scope}" placeholder="door:v1:scan">
+                    </div>
+                    <div class="form-group">
+                        <label>X-APPID (白名单模式)</label>
+                        <input type="text" id="appId" th:value="${appId}" placeholder="可选">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2 class="section-title">获取 Access Token</h2>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="getToken()">获取 Token</button>
+                    <button class="btn btn-secondary" onclick="clearCache()">清除缓存</button>
+                </div>
+                <div id="tokenResult" class="result-box"></div>
+            </div>
+
+            <div class="section">
+                <h2 class="section-title">获取密钥串 (System Key)</h2>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="getSystemKey()">获取密钥串</button>
+                </div>
+                <div id="systemKeyResult" class="result-box"></div>
+            </div>
+
+            <div class="section">
+                <h2 class="section-title">二维码解码</h2>
+                <div class="form-group">
+                    <label>密钥串 (Properties)</label>
+                    <textarea id="properties" placeholder="从上方获取的密钥串，base64编码，长度180-400"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>客户端应用ID (Client ID)</label>
+                        <input type="text" id="decodeClientId" placeholder="与上方 Client ID 相同">
+                    </div>
+                    <div class="form-group">
+                        <label>时间偏移 (秒)</label>
+                        <input type="number" id="timeOffset" th:value="${timeOffset}" placeholder="与一卡通平台的时差">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>二维码数据</label>
+                    <textarea id="qrData" placeholder="请输入需要解码的二维码字符串"></textarea>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="decodeQr()">解码二维码</button>
+                </div>
+                <div id="decodeResult" class="result-box"></div>
+            </div>
+
+            <div id="loading" class="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px; color: #666;">处理中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showLoading() { document.getElementById('loading').classList.add('show'); }
+        function hideLoading() { document.getElementById('loading').classList.remove('show'); }
+
+        function showResult(elementId, html) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = html;
+            el.className = 'result-box show';
+        }
+
+        async function getToken() {
+            showLoading();
+            try {
+                const response = await fetch('/api/get-token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        gatewayBaseUrl: document.getElementById('gatewayBaseUrl').value,
+                        clientId: document.getElementById('clientId').value,
+                        clientSecret: document.getElementById('clientSecret').value
+                    })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showResult('tokenResult', `<div class="success"><strong>获取成功!</strong><p style="margin-top:10px">Token: <code style="background:#e9ecef;padding:2px 6px;border-radius:4px;word-break:break-all">${result.data.accessToken}</code></p></div>`);
+                } else {
+                    showResult('tokenResult', `<div class="error"><strong>错误:</strong> ${result.message}</div>`);
+                }
+            } catch (e) {
+                showResult('tokenResult', `<div class="error"><strong>请求失败:</strong> ${e.message}</div>`);
+            }
+            hideLoading();
+        }
+
+        async function getSystemKey() {
+            showLoading();
+            try {
+                const response = await fetch('/api/get-system-key', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        gatewayBaseUrl: document.getElementById('gatewayBaseUrl').value,
+                        clientId: document.getElementById('clientId').value,
+                        clientSecret: document.getElementById('clientSecret').value
+                    })
+                });
+                const result = await response.json();
+                if (result.success && result.data.key) {
+                    showResult('systemKeyResult', `<div class="success"><strong>获取成功!</strong></div><div style="margin-top:15px"><div class="result-item"><span class="result-label">密钥串:</span><span class="result-value"><code style="background:#e9ecef;padding:2px 6px;border-radius:4px;word-break:break-all">${result.data.key}</code></span></div><div class="result-item"><span class="result-label">时间偏移:</span><span class="result-value">${result.data.offset} 秒</span></div></div>`);
+                    document.getElementById('timeOffset').value = result.data.offset;
+                    document.getElementById('properties').value = result.data.key;
+                    document.getElementById('decodeClientId').value = document.getElementById('clientId').value;
+                } else {
+                    const msg = result.data?.message || result.message || '未知错误';
+                    showResult('systemKeyResult', `<div class="error"><strong>错误 [${result.data?.code || 'N/A'}]:</strong> ${msg}</div>`);
+                }
+            } catch (e) {
+                showResult('systemKeyResult', `<div class="error"><strong>请求失败:</strong> ${e.message}</div>`);
+            }
+            hideLoading();
+        }
+
+        async function decodeQr() {
+            const properties = document.getElementById('properties').value.trim();
+            const clientId = document.getElementById('decodeClientId').value.trim();
+            const qrData = document.getElementById('qrData').value.trim();
+            const timeOffset = parseInt(document.getElementById('timeOffset').value) || 0;
+
+            if (!properties || !clientId || !qrData) {
+                alert('请填写完整的解码参数');
+                return;
+            }
+
+            showLoading();
+            try {
+                const response = await fetch('/api/decode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ properties, clientId, qrData, timeOffset })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    const data = result.data.data;
+                    const dataNames = ['', '学工号', '余额', '虚拟物理卡号', '收费类别', '脱机码标志', '校区代码', '性别', '验证码'];
+                    let html = '<div class="success"><strong>解码成功!</strong></div><div style="margin-top:15px">';
+                    for (const [id, value] of Object.entries(data)) {
+                        html += `<div class="result-item"><span class="result-label">${dataNames[id] || 'ID ' + id}:</span><span class="result-value">${value}</span></div>`;
+                    }
+                    html += '</div>';
+                    showResult('decodeResult', html);
+                } else {
+                    showResult('decodeResult', `<div class="error"><strong>解码失败:</strong> ${result.message}</div>`);
+                }
+            } catch (e) {
+                showResult('decodeResult', `<div class="error"><strong>请求失败:</strong> ${e.message}</div>`);
+            }
+            hideLoading();
+        }
+
+        async function clearCache() {
+            try {
+                await fetch('/api/clear-cache', { method: 'POST' });
+                alert('缓存已清除');
+            } catch (e) {
+                alert('清除缓存失败: ' + e.message);
+            }
+        }
+    </script>
+</body>
+</html>

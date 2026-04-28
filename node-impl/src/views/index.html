@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一卡通二维码解码工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .content { padding: 30px; }
+        .section { margin-bottom: 30px; }
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e1e1;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4); }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-secondary:hover { background: #5a6268; }
+        .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+        .result-box { background: #f8f9fa; border-radius: 8px; padding: 20px; margin-top: 15px; display: none; }
+        .result-box.show { display: block; }
+        .error { color: #dc3545; background: #fff5f5; border: 1px solid #dc3545; padding: 15px; border-radius: 8px; margin-top: 10px; }
+        .success { color: #28a745; background: #f0fff4; border: 1px solid #28a745; padding: 15px; border-radius: 8px; margin-top: 10px; }
+        .result-item { display: flex; padding: 10px 0; border-bottom: 1px solid #e1e1e1; }
+        .result-item:last-child { border-bottom: none; }
+        .result-label { font-weight: 600; color: #667eea; min-width: 120px; }
+        .result-value { color: #333; word-break: break-all; }
+        .loading { display: none; text-align: center; padding: 20px; }
+        .loading.show { display: block; }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        textarea { resize: vertical; min-height: 80px; }
+        .qr-upload-area {
+            border: 2px dashed #e1e1e1;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+        .qr-upload-area:hover, .qr-upload-area.dragover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+        .qr-upload-area.has-image {
+            border-style: solid;
+            border-color: #28a745;
+        }
+        .qr-upload-placeholder {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>一卡通二维码解码工具</h1>
+            <p>基于 Node.js + Fastify 的跨平台解码服务</p>
+        </div>
+        <div class="content">
+            <div class="section">
+                <h2 class="section-title">API 配置</h2>
+                <div class="form-group">
+                    <label>网关地址 (Gateway Base URL)</label>
+                    <input type="text" id="gatewayBaseUrl" value="{{gatewayBaseUrl}}" placeholder="http://121.48.161.185:11111">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Client ID</label>
+                        <input type="text" id="clientId" value="{{clientId}}" placeholder="请输入 Client ID">
+                    </div>
+                    <div class="form-group">
+                        <label>Client Secret</label>
+                        <input type="password" id="clientSecret" value="{{clientSecret}}" placeholder="请输入 Client Secret">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Scope</label>
+                        <input type="text" id="scope" value="{{scope}}" placeholder="door:v1:scan">
+                    </div>
+                    <div class="form-group">
+                        <label>X-APPID (白名单模式)</label>
+                        <input type="text" id="appId" value="{{appId}}" placeholder="可选">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2 class="section-title">获取 Access Token</h2>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="getToken()">获取 Token</button>
+                    <button class="btn btn-secondary" onclick="clearCache()">清除缓存</button>
+                </div>
+                <div id="tokenResult" class="result-box"></div>
+            </div>
+
+            <div class="section">
+                <h2 class="section-title">获取密钥串 (System Key)</h2>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="getSystemKey()">获取密钥串</button>
+                </div>
+                <div id="systemKeyResult" class="result-box"></div>
+            </div>
+
+            <div class="section">
+                <h2 class="section-title">二维码解码</h2>
+                <div class="form-group">
+                    <label>密钥串 (Properties)</label>
+                    <textarea id="properties" placeholder="从上方获取的密钥串，base64编码，长度180-400"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>客户端应用ID (Client ID)</label>
+                        <input type="text" id="decodeClientId" placeholder="与上方 Client ID 相同">
+                    </div>
+                    <div class="form-group">
+                        <label>时间偏移 (秒)</label>
+                        <input type="number" id="timeOffset" value="{{timeOffset}}" placeholder="与一卡通平台的时差">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>二维码数据</label>
+                    <div class="qr-upload-area" id="qrUploadArea">
+                        <input type="file" id="qrImageInput" accept="image/*" style="display: none;">
+                        <div class="qr-upload-placeholder" id="qrUploadPlaceholder">
+                            <span>点击上传二维码图片或拖拽到此处</span>
+                            <span style="font-size: 12px; color: #999;">支持粘贴截图 (Ctrl+V)</span>
+                        </div>
+                        <img id="qrPreview" style="display: none; max-width: 100%; max-height: 150px;">
+                    </div>
+                    <textarea id="qrData" placeholder="请输入需要解码的二维码字符串，或上传图片自动识别"></textarea>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="decodeQr()">解码二维码</button>
+                </div>
+                <div id="decodeResult" class="result-box"></div>
+            </div>
+
+            <div id="loading" class="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px; color: #666;">处理中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showLoading() { document.getElementById('loading').classList.add('show'); }
+        function hideLoading() { document.getElementById('loading').classList.remove('show'); }
+
+        function showResult(elementId, html) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = html;
+            el.className = 'result-box show';
+        }
+
+        async function getToken() {
+            showLoading();
+            try {
+                const response = await fetch('/api/get-token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        gatewayBaseUrl: document.getElementById('gatewayBaseUrl').value,
+                        clientId: document.getElementById('clientId').value,
+                        clientSecret: document.getElementById('clientSecret').value,
+                        scope: document.getElementById('scope').value
+                    })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showResult('tokenResult', '<div class="success"><strong>获取成功!</strong><p style="margin-top:10px">Token: <code style="background:#e9ecef;padding:2px 6px;border-radius:4px;word-break:break-all">' + result.data.accessToken + '</code></p></div>');
+                } else {
+                    showResult('tokenResult', '<div class="error"><strong>错误:</strong> ' + result.message + '</div>');
+                }
+            } catch (e) {
+                showResult('tokenResult', '<div class="error"><strong>请求失败:</strong> ' + e.message + '</div>');
+            }
+            hideLoading();
+        }
+
+        async function getSystemKey() {
+            showLoading();
+            try {
+                const response = await fetch('/api/get-system-key', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        gatewayBaseUrl: document.getElementById('gatewayBaseUrl').value,
+                        clientId: document.getElementById('clientId').value,
+                        clientSecret: document.getElementById('clientSecret').value,
+                        scope: document.getElementById('scope').value,
+                        appId: document.getElementById('appId').value
+                    })
+                });
+                const result = await response.json();
+                if (result.success && result.data.key) {
+                    showResult('systemKeyResult', '<div class="success"><strong>获取成功!</strong></div><div style="margin-top:15px"><div class="result-item"><span class="result-label">密钥串:</span><span class="result-value"><code style="background:#e9ecef;padding:2px 6px;border-radius:4px;word-break:break-all">' + result.data.key + '</code></span></div><div class="result-item"><span class="result-label">时间偏移:</span><span class="result-value">' + result.data.offset + ' 秒</span></div></div>');
+                    document.getElementById('timeOffset').value = result.data.offset;
+                    document.getElementById('properties').value = result.data.key;
+                    document.getElementById('decodeClientId').value = document.getElementById('clientId').value;
+                } else {
+                    const msg = (result.data && result.data.message) || result.message || '未知错误';
+                    showResult('systemKeyResult', '<div class="error"><strong>错误 [' + ((result.data && result.data.code) || 'N/A') + ']:</strong> ' + msg + '</div>');
+                }
+            } catch (e) {
+                showResult('systemKeyResult', '<div class="error"><strong>请求失败:</strong> ' + e.message + '</div>');
+            }
+            hideLoading();
+        }
+
+        async function decodeQr() {
+            const properties = document.getElementById('properties').value.trim();
+            const clientId = document.getElementById('decodeClientId').value.trim();
+            const qrData = document.getElementById('qrData').value.trim();
+            const timeOffset = parseInt(document.getElementById('timeOffset').value) || 0;
+
+            if (!properties || !clientId || !qrData) {
+                alert('请填写完整的解码参数');
+                return;
+            }
+
+            showLoading();
+            try {
+                const response = await fetch('/api/decode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ properties, clientId, qrData, timeOffset })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    const data = result.data.data;
+                    const dataNames = ['', '学工号', '余额', '虚拟物理卡号', '收费类别', '脱机码标志', '校区代码', '性别', '验证码'];
+                    let html = '<div class="success"><strong>解码成功!</strong></div><div style="margin-top:15px">';
+                    for (const [id, value] of Object.entries(data)) {
+                        html += '<div class="result-item"><span class="result-label">' + (dataNames[id] || 'ID ' + id) + ':</span><span class="result-value">' + value + '</span></div>';
+                    }
+                    html += '</div>';
+                    showResult('decodeResult', html);
+                } else {
+                    showResult('decodeResult', '<div class="error"><strong>解码失败:</strong> ' + result.message + '</div>');
+                }
+            } catch (e) {
+                showResult('decodeResult', '<div class="error"><strong>请求失败:</strong> ' + e.message + '</div>');
+            }
+            hideLoading();
+        }
+
+        async function clearCache() {
+            try {
+                await fetch('/api/clear-cache', { method: 'POST' });
+                alert('缓存已清除');
+            } catch (e) {
+                alert('清除缓存失败: ' + e.message);
+            }
+        }
+
+        // QR Code Image Upload and Scan
+        const qrUploadArea = document.getElementById('qrUploadArea');
+        const qrImageInput = document.getElementById('qrImageInput');
+        const qrUploadPlaceholder = document.getElementById('qrUploadPlaceholder');
+        const qrPreview = document.getElementById('qrPreview');
+        const qrDataInput = document.getElementById('qrData');
+
+        qrUploadArea.addEventListener('click', () => qrImageInput.click());
+        qrImageInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (file) await processQRImage(file);
+        });
+
+        qrUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            qrUploadArea.classList.add('dragover');
+        });
+        qrUploadArea.addEventListener('dragleave', () => {
+            qrUploadArea.classList.remove('dragover');
+        });
+        qrUploadArea.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            qrUploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                await processQRImage(file);
+            }
+        });
+
+        document.addEventListener('paste', async (e) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) await processQRImage(file);
+                    break;
+                }
+            }
+        });
+
+        async function processQRImage(file) {
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                qrPreview.src = e.target.result;
+                qrPreview.style.display = 'block';
+                qrUploadPlaceholder.style.display = 'none';
+                qrUploadArea.classList.add('has-image');
+            };
+            reader.readAsDataURL(file);
+
+            showLoading();
+            try {
+                const qrContent = await decodeQRFromFile(file);
+                if (qrContent) {
+                    qrDataInput.value = qrContent;
+                    showResult('decodeResult', '<div class="success"><strong>二维码识别成功!</strong><p style="margin-top:5px">已自动填充到下方输入框</p></div>');
+                } else {
+                    showResult('decodeResult', '<div class="error"><strong>未能识别二维码</strong></div>');
+                }
+            } catch (e) {
+                showResult('decodeResult', '<div class="error"><strong>识别失败:</strong> ' + e.message + '</div>');
+            }
+            hideLoading();
+        }
+
+        async function decodeQRFromFile(file) {
+            const { binarize, Decoder, Detector, grayscale } = await import('https://cdn.jsdelivr.net/npm/@nuintun/qrcode@5.0.3/+esm');
+
+            const image = new Image();
+            image.crossOrigin = 'anonymous';
+
+            const imageLoad = new Promise((resolve, reject) => {
+                image.onload = () => resolve(image);
+                image.onerror = () => reject(new Error('图片加载失败'));
+            });
+
+            const imageUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = () => reject(new Error('文件读取失败'));
+                reader.readAsDataURL(file);
+            });
+
+            image.src = imageUrl;
+            await imageLoad;
+
+            const { width, height } = image;
+            const canvas = new OffscreenCanvas(width, height);
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0);
+
+            const luminances = grayscale(context.getImageData(0, 0, width, height));
+            const binarized = binarize(luminances, width, height);
+            const detector = new Detector();
+            const detected = detector.detect(binarized);
+            const decoder = new Decoder();
+
+            let current = detected.next();
+            while (!current.done) {
+                try {
+                    const decode = current.value;
+                    const decoded = decoder.decode(decode.matrix);
+                    return decoded.content;
+                } catch {
+                    current = detected.next(false);
+                    continue;
+                }
+                current = detected.next(true);
+            }
+            return null;
+        }
+    </script>
+</body>
+</html>

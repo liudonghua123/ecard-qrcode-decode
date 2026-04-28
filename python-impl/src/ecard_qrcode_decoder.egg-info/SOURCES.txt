@@ -1,0 +1,14 @@
+LICENSE
+README.md
+pyproject.toml
+src/__init__.py
+src/__main__.py
+src/main.py
+src/models.py
+src/native.py
+src/routes.py
+src/ecard_qrcode_decoder.egg-info/PKG-INFO
+src/ecard_qrcode_decoder.egg-info/SOURCES.txt
+src/ecard_qrcode_decoder.egg-info/dependency_links.txt
+src/ecard_qrcode_decoder.egg-info/requires.txt
+src/ecard_qrcode_decoder.egg-info/top_level.txt
